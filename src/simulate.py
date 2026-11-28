@@ -73,7 +73,7 @@ def main():
         for m in t.itertuples():
             info.setdefault(m.Player_1, (m.Rank_1, m.Pts_1)); info.setdefault(m.Player_2, (m.Rank_2, m.Pts_2))
         n = len(pl)
-        X = np.array([st.row(a, b, surf, bo, *info[a][:1], *info[b][:1], info[a][1], info[b][1])
+        X = np.array([st.row(a, b, surf, bo, *info[a][:1], *info[b][:1], info[a][1], info[b][1], t.Date.min())
                       for a in pl for b in pl], dtype=np.float32) / sd
         with torch.no_grad():
             Pnn = np.mean([torch.sigmoid(m(torch.tensor(X)).squeeze(1)).numpy() for m in ms], axis=0).reshape(n, n)

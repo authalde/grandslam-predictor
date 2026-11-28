@@ -67,6 +67,10 @@ def main():
     z = lambda a: ((a[FEATURES] - mu) / sd).values
     ms = [fit(z(tr), tr.y.values, z(va), va.y.values, seed=s) for s in range(5)]
     p = np.mean([predict(m, z(te)) for m in ms], axis=0)
+    pv = np.mean([predict(m, z(va)) for m in ms], axis=0)
+    print(f"VAL 2020-22 (all matches, n={len(va)}): NN logloss={log_loss(va.y, pv):.4f}  acc={accuracy_score(va.y, pv > .5):.4f}")
+    gv = (va.Series == "Grand Slam").values
+    print(f"VAL 2020-22 (Grand Slams, n={gv.sum()}): NN logloss={log_loss(va.y[gv], pv[gv]):.4f}  acc={accuracy_score(va.y[gv], pv[gv] > .5):.4f}")
     gs = (te.Series == "Grand Slam").values
     ev = lambda name, q, mask: print(f"{name:14s} logloss={log_loss(te.y[mask], q[mask]):.4f}  acc={accuracy_score(te.y[mask], q[mask] > .5):.4f}")
     # Baselines
