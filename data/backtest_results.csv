@@ -1,4 +1,4 @@
-turnier,sieger,p_nn,rang_nn,fav_nn,p_elo,rang_elo,fav_elo,p_rank,rang_rank,fav_rank
+tournament,winner,p_nn,rank_nn,fav_nn,p_elo,rank_elo,fav_elo,p_rank,rank_rank,fav_rank
 Australian Open 2023,Djokovic N.,0.4941,1,Djokovic N. (49%),0.5223,1,Djokovic N. (52%),0.08645,4,Nadal R. (42%)
 French Open 2023,Djokovic N.,0.27325,2,Alcaraz C. (28%),0.32785,1,Djokovic N. (33%),0.10405,3,Alcaraz C. (48%)
 Wimbledon 2023,Alcaraz C.,0.1165,2,Djokovic N. (61%),0.2326,2,Djokovic N. (43%),0.48865,1,Alcaraz C. (49%)

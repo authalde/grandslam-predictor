@@ -1,4 +1,4 @@
-"""Turniersimulation (Monte Carlo) über das rekonstruierte Draw + Backtest gegen Baselines."""
+"""Tournament simulation (Monte Carlo) over the reconstructed draw + backtest against baselines."""
 import sys
 sys.path.insert(0, "src")
 import numpy as np
@@ -22,9 +22,9 @@ def load_models():
 
 
 def bracket(t: pd.DataFrame):
-    """Draw als Baum: Blatt = Spielername, Knoten = (links, rechts). Fehlende Vorrunden-Matches (Walkover) -> Blatt."""
+    """Draw as a tree: leaf = player name, node = (left, right). Missing earlier-round matches (walkovers) -> leaf."""
     t = t.assign(r=t.Round.map(ROUNDS.index))
-    won = {}  # Spieler -> [(runde, matchindex)] der gewonnenen Matches
+    won = {}  # player -> [(round, match index)] of matches won
     for i, m in t.iterrows():
         won.setdefault(m.Winner, []).append((m.r, i))
 
@@ -62,13 +62,13 @@ def main():
             continue
         t = d.loc[d.Series.eq("Grand Slam") & d.Date.dt.year.eq(year) & d.Tournament.eq(name)]
         if "The Final" not in set(t.Round):
-            continue  # Turnier noch nicht fertig
+            continue  # tournament not finished yet
         node, champ = bracket(t)
         pl = sorted(set(players_of(node)))
         idx = {p: k for k, p in enumerate(pl)}
         st = snaps[(name, year)]
         surf, bo = t.Surface.mode()[0], int(t.Best_of.mode()[0])
-        # Rang/Punkte aus dem ersten Auftritt im Turnier
+        # rank/points from the first appearance in the tournament
         info = {}
         for m in t.itertuples():
             info.setdefault(m.Player_1, (m.Rank_1, m.Pts_1)); info.setdefault(m.Player_2, (m.Rank_2, m.Pts_2))
@@ -80,23 +80,23 @@ def main():
         raw = pd.DataFrame(X * sd, columns=FEATURES)
         Pelo = (1 / (1 + 10 ** (-raw.elo_diff.values / 400))).reshape(n, n)
         Prank = (1 / (1 + np.exp(-raw.rank_diff_log.values))).reshape(n, n)
-        row = {"turnier": f"{name} {year}", "sieger": champ}
+        row = {"tournament": f"{name} {year}", "winner": champ}
         for lab, P in [("nn", Pnn), ("elo", Pelo), ("rank", Prank)]:
             w = sim(node, idx, P, rng)
             prob = np.bincount(w, minlength=n) / N_SIMS
             order = (-prob).argsort()
             row[f"p_{lab}"] = max(prob[idx[champ]], FLOOR)
-            row[f"rang_{lab}"] = int(np.where(order == idx[champ])[0][0]) + 1
+            row[f"rank_{lab}"] = int(np.where(order == idx[champ])[0][0]) + 1
             row[f"fav_{lab}"] = f"{pl[order[0]]} ({prob[order[0]]:.0%})"
         res.append(row)
     r = pd.DataFrame(res)
     pd.set_option("display.width", 250); pd.set_option("display.max_columns", 30)
-    print(r[["turnier", "sieger", "p_nn", "rang_nn", "fav_nn", "p_elo", "rang_elo", "p_rank", "rang_rank"]].round(3).to_string(index=False))
-    print(f"\nTurniere: {len(r)}")
+    print(r[["tournament", "winner", "p_nn", "rank_nn", "fav_nn", "p_elo", "rank_elo", "p_rank", "rank_rank"]].round(3).to_string(index=False))
+    print(f"\nTournaments: {len(r)}")
     for lab in ("nn", "elo", "rank"):
-        print(f"{lab:5s} mittlerer Log-Score={-np.log(r[f'p_{lab}']).mean():.3f}  "
-              f"Top-1={np.mean(r[f'rang_{lab}'] == 1):.2f}  Top-5={np.mean(r[f'rang_{lab}'] <= 5):.2f}  "
-              f"mittl. Rang des Siegers={r[f'rang_{lab}'].mean():.1f}")
+        print(f"{lab:5s} mean log score={-np.log(r[f'p_{lab}']).mean():.3f}  "
+              f"Top-1={np.mean(r[f'rank_{lab}'] == 1):.2f}  Top-5={np.mean(r[f'rank_{lab}'] <= 5):.2f}  "
+              f"mean rank of winner={r[f'rank_{lab}'].mean():.1f}")
     r.to_csv("data/backtest_results.csv", index=False)
 
 
