@@ -5,10 +5,10 @@ import numpy as np
 import pandas as pd
 import torch
 
-from features import FEATURES, build, load, slam_fields
+from features import FEATURES, build, info, load, slam_fields
 from train import Net
 
-ROUNDS = ["1st Round", "2nd Round", "3rd Round", "4th Round", "Quarterfinals", "Semifinals", "The Final"]
+ROUNDS = ["R128", "R64", "R32", "R16", "QF", "SF", "F"]
 N_SIMS = 20000
 FLOOR = 1 / (2 * N_SIMS)
 
@@ -57,11 +57,12 @@ def main():
     ms, sd = load_models()
     rng = np.random.default_rng(0)
     res = []
+    names = {**dict(zip(d.Player_1, d.Name_1)), **dict(zip(d.Player_2, d.Name_2))}
     for (name, year), (i0, field) in sorted(slam_fields(d).items(), key=lambda kv: kv[1][0]):
         if year < 2023:
             continue
         t = d.loc[d.Series.eq("Grand Slam") & d.Date.dt.year.eq(year) & d.Tournament.eq(name)]
-        if "The Final" not in set(t.Round):
+        if "F" not in set(t.Round):
             continue  # tournament not finished yet
         node, champ = bracket(t)
         pl = sorted(set(players_of(node)))
@@ -69,25 +70,25 @@ def main():
         st = snaps[(name, year)]
         surf, bo = t.Surface.mode()[0], int(t.Best_of.mode()[0])
         # rank/points from the first appearance in the tournament
-        info = {}
+        pinfo = {}
         for m in t.itertuples():
-            info.setdefault(m.Player_1, (m.Rank_1, m.Pts_1)); info.setdefault(m.Player_2, (m.Rank_2, m.Pts_2))
+            pinfo.setdefault(m.Player_1, info(m, 1)); pinfo.setdefault(m.Player_2, info(m, 2))
         n = len(pl)
-        X = np.array([st.row(a, b, surf, bo, *info[a][:1], *info[b][:1], info[a][1], info[b][1], t.Date.min())
+        X = np.array([st.row(a, b, surf, bo, pinfo[a], pinfo[b], t.Date.min(), t.TID.iloc[0])
                       for a in pl for b in pl], dtype=np.float32) / sd
         with torch.no_grad():
             Pnn = np.mean([torch.sigmoid(m(torch.tensor(X)).squeeze(1)).numpy() for m in ms], axis=0).reshape(n, n)
         raw = pd.DataFrame(X * sd, columns=FEATURES)
         Pelo = (1 / (1 + 10 ** (-raw.elo_diff.values / 400))).reshape(n, n)
         Prank = (1 / (1 + np.exp(-raw.rank_diff_log.values))).reshape(n, n)
-        row = {"tournament": f"{name} {year}", "winner": champ}
+        row = {"tournament": f"{name} {year}", "winner": names[champ]}
         for lab, P in [("nn", Pnn), ("elo", Pelo), ("rank", Prank)]:
             w = sim(node, idx, P, rng)
             prob = np.bincount(w, minlength=n) / N_SIMS
             order = (-prob).argsort()
             row[f"p_{lab}"] = max(prob[idx[champ]], FLOOR)
             row[f"rank_{lab}"] = int(np.where(order == idx[champ])[0][0]) + 1
-            row[f"fav_{lab}"] = f"{pl[order[0]]} ({prob[order[0]]:.0%})"
+            row[f"fav_{lab}"] = f"{names[pl[order[0]]]} ({prob[order[0]]:.0%})"
         res.append(row)
     r = pd.DataFrame(res)
     pd.set_option("display.width", 250); pd.set_option("display.max_columns", 30)

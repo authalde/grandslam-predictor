@@ -58,6 +58,7 @@ def predict(m, X):
 
 def main():
     df = build(load())
+    df = df[df.played]  # walkovers/defaults are not real matches
     print("Label balance (Player_1 wins):", df.y.mean().round(3))
     tr = df[(df.Date < TRAIN_END) & (df.Date >= "2003-01-01")]  # Elo burn-in 2000-02
     va = df[(df.Date >= TRAIN_END) & (df.Date < VAL_END)]
@@ -76,14 +77,9 @@ def main():
     # Baselines
     elo = 1 / (1 + 10 ** (-te.elo_diff.values / 400))
     rank = 1 / (1 + np.exp(-te.rank_diff_log.values * 1.0))
-    odds = te[(te.Odd_1 > 1) & (te.Odd_2 > 1)]
     for lab, mask in [("all matches", np.ones(len(te), bool)), ("Grand Slams", gs)]:
         print(f"--- Test 2023+: {lab} (n={mask.sum()})")
         ev("NN", p, mask); ev("Elo", elo, mask); ev("Rank", rank, mask)
-    print("--- Odds comparison (only matches with odds):")
-    m = (te.Odd_1 > 1).values & (te.Odd_2 > 1).values
-    q = (1 / te.Odd_1.where(m, 2)) / (1 / te.Odd_1.where(m, 2) + 1 / te.Odd_2.where(m, 2))
-    ev("NN", p, m); ev("Odds", q.values, m)
     torch.save({"models": [m.state_dict() for m in ms], "sd": sd.values.astype("float32")}, "data/match_models.pt")
 
 
