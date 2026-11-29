@@ -27,6 +27,7 @@ Not in the repo (`data/raw/` is ignored). The pipeline reads Sackmann-format ATP
 python -m venv .venv && .venv/bin/pip install pandas numpy torch scikit-learn
 .venv/bin/python src/train.py
 .venv/bin/python src/simulate.py
+.venv/bin/python src/predict.py "Sinner" "Alcaraz" --surface Clay --best-of 5   # single match
 ```
 
 ## Open items
