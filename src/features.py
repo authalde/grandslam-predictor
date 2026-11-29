@@ -14,10 +14,46 @@ K = 32.0
 SERVE_WINDOW = 30
 SERIES = {"G": "Grand Slam", "M": "Masters 1000", "500": "ATP500", "250": "ATP250",
           "D": "Davis Cup", "O": "Olympics", "F": "Tour Finals", "A": "Other"}
+HOST = {  # tournament name -> host country (IOC code); neutral/team events are left out
+    "Australian Open": "AUS", "Roland Garros": "FRA", "US Open": "USA", "Wimbledon": "GBR",
+    "Miami Masters": "USA", "Indian Wells Masters": "USA", "Rome Masters": "ITA", "Cincinnati Masters": "USA",
+    "Canada Masters": "CAN", "Monte Carlo Masters": "MON", "Monte Carlo": "MON", "Madrid Masters": "ESP",
+    "Paris Masters": "FRA", "Shanghai Masters": "CHN", "Hamburg Masters": "GER", "Stuttgart Masters": "GER",
+    "Barcelona": "ESP", "Washington": "USA", "Queen's Club": "GBR", "Tokyo": "JPN", "Kitzbuhel": "AUT",
+    "Dubai": "UAE", "Rotterdam": "NED", "Delray Beach": "USA", "Doha": "QAT", "Vienna": "AUT",
+    "Acapulco": "MEX", "Halle": "GER", "Stuttgart": "GER", "Stuttgart Outdoor": "GER", "Basel": "SUI",
+    "Buenos Aires": "ARG", "Munich": "GER", "Gstaad": "SUI", "Marseille": "FRA", "Stockholm": "SWE",
+    "Umag": "CRO", "Bastad": "SWE", "Auckland": "NZL", "Newport": "USA", "'s-Hertogenbosch": "NED",
+    "''s-Hertogenbosch": "NED", "Estoril": "POR", "Houston": "USA", "Winston-Salem": "USA",
+    "Winston Salem": "USA", "Hamburg": "GER", "St. Petersburg": "RUS", "Metz": "FRA", "Beijing": "CHN",
+    "Moscow": "RUS", "Sydney": "AUS", "Bucharest": "ROU", "Memphis": "USA", "Chennai": "IND", "Lyon": "FRA",
+    "Casablanca": "MAR", "Indianapolis": "USA", "Atlanta": "USA", "Montpellier": "FRA", "San Jose": "USA",
+    "Eastbourne": "GBR", "Brisbane": "AUS", "Valencia": "ESP", "Adelaide": "AUS", "Adelaide-1": "AUS",
+    "Adelaide-2": "AUS", "Los Angeles": "USA", "Nottingham": "GBR", "Vina del Mar": "CHI", "Bangkok": "THA",
+    "Shanghai": "CHN", "Costa do Sauipe": "BRA", "Geneva": "SUI", "Zagreb": "CRO", "New Haven": "USA",
+    "Santiago": "CHI", "Mallorca": "ESP", "Marrakech": "MAR", "Antwerp": "BEL", "Los Cabos": "MEX",
+    "Palermo": "ITA", "Sopot": "POL", "Chengdu": "CHN", "Sao Paulo": "BRA", "Sofia": "BUL",
+    "Amersfoort": "NED", "Belgrade": "SRB", "Kuala Lumpur": "MAS", "Nice": "FRA", "Long Island": "USA",
+    "Rio De Janeiro": "BRA", "Rio de Janeiro": "BRA", "Scottsdale": "USA", "St. Poelten": "AUT",
+    "Hong Kong": "HKG", "Cordoba": "ARG", "Milan": "ITA", "Bogota": "COL", "Dallas": "USA", "Pune": "IND",
+    "Shenzhen": "CHN", "Copenhagen": "DEN", "Antalya": "TUR", "Istanbul": "TUR", "Quito": "ECU",
+    "Las Vegas": "USA", "Johannesburg": "RSA", "Poertschach": "AUT", "Tashkent": "UZB", "Almaty": "KAZ",
+    "Budapest": "HUN", "Hangzhou": "CHN", "Amsterdam": "NED", "Mumbai": "IND", "Astana": "KAZ",
+    "Nur-Sultan": "KAZ", "Great Ocean Road Open": "AUS", "Murray River Open": "AUS", "Brussels": "BEL",
+    "Dusseldorf": "GER", "New York": "USA", "New York Open": "USA", "San Diego": "USA", "Mexico City": "MEX",
+    "Salvador": "BRA", "Toulouse": "FRA", "Warsaw": "POL", "Banja Luka": "BIH", "Cabo San Lucas": "MEX",
+    "Cagliari": "ITA", "Cologne 1": "GER", "Cologne 2": "GER", "Florence": "ITA", "Melbourne": "AUS",
+    "Naples": "ITA", "Marbella": "ESP", "Oeiras": "POR", "Parma": "ITA", "Sardinia": "ITA", "Seoul": "KOR",
+    "Serbia": "SRB", "Singapore": "SGP", "Tel Aviv": "ISR", "Zhuhai": "CHN", "Brighton": "GBR",
+    "Ho Chi Minh City": "VIE", "London": "GBR", "Orlando": "USA", "San Marino": "SMR", "Gijon": "ESP",
+    "Athens": "GRE", "Athens Olympics": "GRE", "Beijing Olympics": "CHN", "London Olympics": "GBR",
+    "Paris Olympics": "FRA", "Rio Olympics": "BRA", "Sydney Olympics": "AUS", "Tokyo Olympics": "JPN",
+}
 FEATURES = [
     "elo_diff", "selo_diff", "rank_diff_log", "form_diff", "h2h", "pts_diff_log",
     "exp_diff", "elo_dyn_diff", "sform_diff", "rest_diff",
     "age_diff", "ht_diff", "left_diff", "spw_diff", "rpw_diff",
+    "ret_diff", "gs_sf_diff", "gs_title_diff", "seed_diff", "wc_diff", "qual_diff", "home_diff",
     "bo5", "surf_hard", "surf_clay", "surf_grass",
 ]
 
@@ -35,12 +71,16 @@ def load(seed: int = 0) -> pd.DataFrame:
         return (d[f"{p}_1stWon"] + d[f"{p}_2ndWon"]) / d[f"{p}_svpt"].where(d[f"{p}_svpt"] > 0)
 
     sw, sl = spw("w"), spw("l")
+    host = d.tourney_name.map(HOST)
+    entry = lambda c: d[c].astype(str)
+    seedcol = lambda c: pd.to_numeric(d[c], errors="coerce")
     swap = np.random.default_rng(seed).random(len(d)) < 0.5  # True: Player_1 = loser
     out = pd.DataFrame({
         "Tournament": d.tourney_name, "TID": d.tourney_id, "Date": d.Date,
         "Series": d.tourney_level.astype(str).map(SERIES).fillna("Other"),
         "Surface": d.surface, "Round": d["round"], "Best_of": d.best_of, "played": d.played,
         "Winner": d.winner_id, "WinnerName": d.winner_name,
+        "RET": d.played & score.str.contains("RET"),  # the loser retired
     })
     for col, (w, l) in {
         "Player": (d.winner_id, d.loser_id), "Name": (d.winner_name, d.loser_name),
@@ -48,6 +88,10 @@ def load(seed: int = 0) -> pd.DataFrame:
         "Age": (d.winner_age, d.loser_age), "Ht": (d.winner_ht, d.loser_ht),
         "Left": ((d.winner_hand == "L").astype(float), (d.loser_hand == "L").astype(float)),
         "SPW": (sw, sl), "RPW": (1 - sl, 1 - sw),
+        "Seed": (seedcol("winner_seed"), seedcol("loser_seed")),
+        "Wc": ((entry("winner_entry") == "WC").astype(float), (entry("loser_entry") == "WC").astype(float)),
+        "Qual": (entry("winner_entry").isin(["Q", "LL"]).astype(float), entry("loser_entry").isin(["Q", "LL"]).astype(float)),
+        "Home": ((d.winner_ioc == host).astype(float), (d.loser_ioc == host).astype(float)),
     }.items():
         out[f"{col}_1"] = np.where(swap, l, w)
         out[f"{col}_2"] = np.where(swap, w, l)
@@ -66,6 +110,9 @@ class State:
         self.cur_tid, self.cur_date, self.prev_date = {}, {}, {}  # for rest days (tournament-level)
         self.spw = defaultdict(lambda: deque(maxlen=SERVE_WINDOW))
         self.rpw = defaultdict(lambda: deque(maxlen=SERVE_WINDOW))
+        self.ret = defaultdict(lambda: deque(maxlen=10))  # 1 if the player retired in that match
+        self.gs_sf = defaultdict(int)  # Grand Slam semifinals played
+        self.gs_title = defaultdict(int)
 
     def _rest(self, p, date, tid):
         ref = self.prev_date.get(p) if self.cur_tid.get(p) == tid else self.cur_date.get(p)
@@ -76,13 +123,15 @@ class State:
         return 0.0 if x != x or y != y else float(x - y)
 
     def row(self, a, b, s, bo, ia, ib, date, tid):
-        """Feature vector from a's perspective. ia/ib: (rank, points, age, height, is_left); rank/points <=0 or NaN = unknown."""
+        """Feature vector from a's perspective.
+        ia/ib: (rank, points, age, height, is_left, seed, is_wildcard, is_qualifier, is_home); rank/points <=0 or NaN = unknown."""
         known = lambda v: v if v == v and v > 0 else None
         ra, rb = known(ia[0]) or 500, known(ib[0]) or 500
         pa, pb = known(ia[1]), known(ib[1])
         la, lb = self.last[a], self.last[b]
         sfa, sfb = self.sform[(a, s)], self.sform[(b, s)]
         m = lambda q, default: np.mean(q) if q else default
+        seed = lambda v: v if v == v and v > 0 else 40.0  # unseeded players count as seed 40
         return [
             self.elo[a] - self.elo[b], self.selo[(a, s)] - self.selo[(b, s)],
             math.log(rb / ra), m(la, .5) - m(lb, .5),
@@ -91,10 +140,14 @@ class State:
             self._rest(a, date, tid) - self._rest(b, date, tid),
             self._diff(ia[2], ib[2]), self._diff(ia[3], ib[3]) / 10, ia[4] - ib[4],
             (m(self.spw[a], .64) - m(self.spw[b], .64)) * 10, (m(self.rpw[a], .36) - m(self.rpw[b], .36)) * 10,
+            m(self.ret[a], 0.) - m(self.ret[b], 0.),
+            math.log1p(self.gs_sf[a]) - math.log1p(self.gs_sf[b]),
+            math.log1p(self.gs_title[a]) - math.log1p(self.gs_title[b]),
+            math.log(seed(ib[5]) / seed(ia[5])), ia[6] - ib[6], ia[7] - ib[7], ia[8] - ib[8],
             float(bo == 5), float(s == "Hard"), float(s == "Clay"), float(s == "Grass"),
         ]
 
-    def update(self, a, b, s, ya, date, tid, stats_a=None, stats_b=None):
+    def update(self, a, b, s, ya, date, tid, stats_a=None, stats_b=None, ret=(False, False), gs_round=None):
         ea = 1 / (1 + 10 ** ((self.elo[b] - self.elo[a]) / 400))
         self.elo[a] += K * (ya - ea); self.elo[b] -= K * (ya - ea)
         sa = 1 / (1 + 10 ** ((self.selo[(b, s)] - self.selo[(a, s)]) / 400))
@@ -112,6 +165,12 @@ class State:
             if self.cur_tid.get(p) != tid:
                 self.prev_date[p] = self.cur_date.get(p)
                 self.cur_tid[p], self.cur_date[p] = tid, date
+        self.ret[a].append(float(ret[0])); self.ret[b].append(float(ret[1]))
+        if gs_round in ("SF", "F"):
+            if gs_round == "SF":
+                self.gs_sf[a] += 1; self.gs_sf[b] += 1
+            else:
+                self.gs_title[a if ya else b] += 1
         for p, st in ((a, stats_a), (b, stats_b)):
             if st is not None and st[0] == st[0] and st[1] == st[1]:
                 self.spw[p].append(st[0]); self.rpw[p].append(st[1])
@@ -122,6 +181,7 @@ class State:
         for p in players:
             s.elo[p] = self.elo[p]; s.last[p] = deque(self.last[p], maxlen=10)
             s.elo_dyn[p] = self.elo_dyn[p]; s.n[p] = self.n[p]
+            s.ret[p] = deque(self.ret[p], maxlen=10); s.gs_sf[p] = self.gs_sf[p]; s.gs_title[p] = self.gs_title[p]
             s.spw[p] = deque(self.spw[p], maxlen=SERVE_WINDOW); s.rpw[p] = deque(self.rpw[p], maxlen=SERVE_WINDOW)
             if p in self.cur_date:
                 s.cur_date[p] = self.cur_date[p]; s.cur_tid[p] = self.cur_tid[p]
@@ -144,8 +204,8 @@ def slam_fields(d: pd.DataFrame) -> dict:
 
 
 def info(r, side):
-    """(rank, points, age, height, is_left) of player `side` (1 or 2) from a match row."""
-    return tuple(getattr(r, f"{c}_{side}") for c in ("Rank", "Pts", "Age", "Ht", "Left"))
+    """(rank, points, age, height, is_left, seed, is_wildcard, is_qualifier, is_home) of player `side` (1 or 2) from a match row."""
+    return tuple(getattr(r, f"{c}_{side}") for c in ("Rank", "Pts", "Age", "Ht", "Left", "Seed", "Wc", "Qual", "Home"))
 
 
 def build(d: pd.DataFrame, snapshots: bool = False):
@@ -163,7 +223,9 @@ def build(d: pd.DataFrame, snapshots: bool = False):
         ya = 1.0 if r.Winner == a else 0.0
         rows.append(st.row(a, b, s, r.Best_of, info(r, 1), info(r, 2), r.Date, r.TID) + [ya])
         if r.played:
-            st.update(a, b, s, ya, r.Date, r.TID, (r.SPW_1, r.RPW_1), (r.SPW_2, r.RPW_2))
+            st.update(a, b, s, ya, r.Date, r.TID, (r.SPW_1, r.RPW_1), (r.SPW_2, r.RPW_2),
+                      ret=(r.RET and not ya, r.RET and bool(ya)),
+                      gs_round=r.Round if r.Series == "Grand Slam" else None)
     out = pd.DataFrame(rows, columns=FEATURES + ["y"])
     df = pd.concat([d.reset_index(drop=True), out], axis=1)
     return (df, snaps) if snapshots else df

@@ -51,15 +51,12 @@ def sim(node, idx, P, rng):
     return np.where(rng.random(N_SIMS) < P[a, b], a, b)
 
 
-def main():
-    d = load()
-    df, snaps = build(d, snapshots=True)
-    ms, sd = load_models()
-    rng = np.random.default_rng(0)
+def backtest(d, snaps, ms, sd, years, rng):
+    """Simulate every finished Grand Slam in `years` with models `ms`; returns one row per tournament."""
     res = []
     names = {**dict(zip(d.Player_1, d.Name_1)), **dict(zip(d.Player_2, d.Name_2))}
     for (name, year), (i0, field) in sorted(slam_fields(d).items(), key=lambda kv: kv[1][0]):
-        if year < 2023:
+        if year not in years:
             continue
         t = d.loc[d.Series.eq("Grand Slam") & d.Date.dt.year.eq(year) & d.Tournament.eq(name)]
         if "F" not in set(t.Round):
@@ -90,14 +87,26 @@ def main():
             row[f"rank_{lab}"] = int(np.where(order == idx[champ])[0][0]) + 1
             row[f"fav_{lab}"] = f"{names[pl[order[0]]]} ({prob[order[0]]:.0%})"
         res.append(row)
-    r = pd.DataFrame(res)
+    return pd.DataFrame(res)
+
+
+def summarize(r, table=True):
     pd.set_option("display.width", 250); pd.set_option("display.max_columns", 30)
-    print(r[["tournament", "winner", "p_nn", "rank_nn", "fav_nn", "p_elo", "rank_elo", "p_rank", "rank_rank"]].round(3).to_string(index=False))
+    if table:
+        print(r[["tournament", "winner", "p_nn", "rank_nn", "fav_nn", "p_elo", "rank_elo", "p_rank", "rank_rank"]].round(3).to_string(index=False))
     print(f"\nTournaments: {len(r)}")
     for lab in ("nn", "elo", "rank"):
         print(f"{lab:5s} mean log score={-np.log(r[f'p_{lab}']).mean():.3f}  "
               f"Top-1={np.mean(r[f'rank_{lab}'] == 1):.2f}  Top-5={np.mean(r[f'rank_{lab}'] <= 5):.2f}  "
               f"mean rank of winner={r[f'rank_{lab}'].mean():.1f}")
+
+
+def main():
+    d = load()
+    df, snaps = build(d, snapshots=True)
+    ms, sd = load_models()
+    r = backtest(d, snaps, ms, sd, range(2023, 3000), np.random.default_rng(0))
+    summarize(r)
     r.to_csv("data/backtest_results.csv", index=False)
 
 
