@@ -6,7 +6,7 @@ import pandas as pd
 from sklearn.metrics import log_loss
 
 import train
-from features import FEATURES, build, load
+from features import FEATURES, build, load, tour_level
 from simulate import backtest, summarize
 
 FIRST, LAST, SEEDS = 2010, 2026, 3
@@ -15,7 +15,7 @@ FIRST, LAST, SEEDS = 2010, 2026, 3
 def main():
     d = load()
     df, snaps = build(d, snapshots=True)
-    played = df[df.played]
+    played = tour_level(df)
     rng = np.random.default_rng(0)
     tourn, match = [], []
     for year in range(FIRST, LAST + 1):

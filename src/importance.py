@@ -4,7 +4,7 @@ sys.path.insert(0, "src")
 import numpy as np
 from sklearn.metrics import log_loss
 
-from features import FEATURES, build, load
+from features import FEATURES, build, load, tour_level
 from simulate import load_models
 from train import predict
 
@@ -37,7 +37,7 @@ DESCRIPTION = {
 
 def main(repeats=10):
     df = build(load())
-    te = df[df.played & (df.Date >= "2023-01-01")]
+    te = tour_level(df)[lambda x: x.Date >= "2023-01-01"]
     ms, sd = load_models()
     X = (te[FEATURES].values / sd).astype(np.float32)
     y, gs = te.y.values, (te.Series == "Grand Slam").values
