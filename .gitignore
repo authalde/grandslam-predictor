@@ -4,3 +4,5 @@ __pycache__/
 data/*.zip
 data/raw/
 data/*.pt
+data/tml-data/
+log_*.txt

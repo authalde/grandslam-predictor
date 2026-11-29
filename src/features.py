@@ -10,10 +10,11 @@ import numpy as np
 import pandas as pd
 
 DATA = "data/raw/tml-data/20??.csv"
+DATA_CHALLENGER = "data/raw/tml-data/20??_challenger.csv"
 K = 32.0
 SERVE_WINDOW = 30
 SERIES = {"G": "Grand Slam", "M": "Masters 1000", "500": "ATP500", "250": "ATP250",
-          "D": "Davis Cup", "O": "Olympics", "F": "Tour Finals", "A": "Other"}
+          "C": "Challenger", "D": "Davis Cup", "O": "Olympics", "F": "Tour Finals", "A": "Other"}
 HOST = {  # tournament name -> host country (IOC code); neutral/team events are left out
     "Australian Open": "AUS", "Roland Garros": "FRA", "US Open": "USA", "Wimbledon": "GBR",
     "Miami Masters": "USA", "Indian Wells Masters": "USA", "Rome Masters": "ITA", "Cincinnati Masters": "USA",
@@ -58,10 +59,12 @@ FEATURES = [
 ]
 
 
-def load(seed: int = 0) -> pd.DataFrame:
+def load(seed: int = 0, include_challenger: bool = True) -> pd.DataFrame:
     """One row per match. Player_1/Player_2 are randomly assigned winner/loser (seeded) so labels are balanced.
-    Walkovers/defaults stay in the frame (needed for the draw) but have played=False."""
-    d = pd.concat([pd.read_csv(f, low_memory=False) for f in sorted(glob.glob(DATA))], ignore_index=True)
+    Walkovers/defaults stay in the frame (needed for the draw) but have played=False.
+    Challenger matches (include_challenger=True) feed the player state (Elo, form, ...) but are not train/test rows."""
+    files = sorted(glob.glob(DATA)) + (sorted(glob.glob(DATA_CHALLENGER)) if include_challenger else [])
+    d = pd.concat([pd.read_csv(f, low_memory=False) for f in files], ignore_index=True)
     d["Date"] = pd.to_datetime(d.tourney_date.astype(int).astype(str), format="%Y%m%d")
     d = d.sort_values(["Date", "tourney_id", "match_num"], kind="stable").reset_index(drop=True)
     score = d.score.fillna("")
@@ -229,3 +232,8 @@ def build(d: pd.DataFrame, snapshots: bool = False):
     out = pd.DataFrame(rows, columns=FEATURES + ["y"])
     df = pd.concat([d.reset_index(drop=True), out], axis=1)
     return (df, snaps) if snapshots else df
+
+
+def tour_level(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows used for training/evaluation: played tour-level matches (no walkovers, no Challengers)."""
+    return df[df.played & (df.Series != "Challenger")]
