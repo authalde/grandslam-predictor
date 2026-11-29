@@ -47,5 +47,6 @@ Predict a single match (needs `data/match_models.pt` from `train.py`):
 Options: `--surface` (Hard/Clay/Grass, default Hard), `--best-of` (3/5, default 3), `--date` (default today), `--rank-a/-b` and `--points-a/-b` to override stale rankings. Names are case-insensitive substrings; if ambiguous the most recently active player is used. Seed, wildcard, qualifier and home advantage are treated as neutral. The output shows the NN probability next to plain Elo.
 
 ## Open items
+- More detailed match prediction: predict the score (sets and games per set), not just the winner.
 - Predicting upcoming tournaments requires the draw, which is only available shortly before the start.
 - `match_num` does not reliably encode bracket positions (about 30% of Grand Slams deviate from the standard layout), so the draw is rebuilt from results. A future draw would need to be supplied explicitly.
