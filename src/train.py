@@ -6,7 +6,7 @@ import torch
 from torch import nn
 from sklearn.metrics import log_loss, accuracy_score
 
-from features import FEATURES, build, load
+from features import FEATURES, build, load, tour_level
 
 TRAIN_END, VAL_END = "2020-01-01", "2023-01-01"  # train <2020, val 2020-22, test >=2023
 
@@ -31,14 +31,18 @@ class Net(nn.Module):
 SIGNED = [i for i, c in enumerate(FEATURES) if c not in ("bo5", "surf_hard", "surf_clay", "surf_grass")]
 
 
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
+
 def fit(X, y, Xv, yv, seed=0, epochs=60):
+    """Trains on DEVICE (GPU if available); the returned model lives on the CPU."""
     torch.manual_seed(seed)
-    m = Net(X.shape[1]); opt = torch.optim.AdamW(m.parameters(), 1e-3, weight_decay=1e-3)
-    X, y, Xv, yv = map(lambda a: torch.tensor(a, dtype=torch.float32), (X, y, Xv, yv))
+    m = Net(X.shape[1]).to(DEVICE); opt = torch.optim.AdamW(m.parameters(), 1e-3, weight_decay=1e-3)
+    X, y, Xv, yv = map(lambda a: torch.tensor(a, dtype=torch.float32, device=DEVICE), (X, y, Xv, yv))
     best, state = 9, None
     for _ in range(epochs):
         m.train()
-        for idx in torch.randperm(len(X)).split(512):
+        for idx in torch.randperm(len(X), device=DEVICE).split(512):
             opt.zero_grad()
             nn.functional.binary_cross_entropy_with_logits(m(X[idx]).squeeze(1), y[idx]).backward()
             opt.step()
@@ -48,7 +52,7 @@ def fit(X, y, Xv, yv, seed=0, epochs=60):
         if v < best:
             best, state = v, {k: t.clone() for k, t in m.state_dict().items()}
     m.load_state_dict(state)
-    return m.eval()
+    return m.cpu().eval()
 
 
 def predict(m, X):
@@ -58,7 +62,7 @@ def predict(m, X):
 
 def main():
     df = build(load())
-    df = df[df.played]  # walkovers/defaults are not real matches
+    df = tour_level(df)  # no walkovers/defaults, no Challengers
     print("Label balance (Player_1 wins):", df.y.mean().round(3))
     tr = df[(df.Date < TRAIN_END) & (df.Date >= "2003-01-01")]  # Elo burn-in 2000-02
     va = df[(df.Date >= TRAIN_END) & (df.Date < VAL_END)]
