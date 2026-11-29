@@ -47,6 +47,13 @@ Predict a single match (needs `data/match_models.pt` from `train.py`):
 Options: `--surface` (Hard/Clay/Grass, default Hard), `--best-of` (3/5, default 3), `--date` (default today), `--rank-a/-b` and `--points-a/-b` to override stale rankings. Names are case-insensitive substrings; if ambiguous the most recently active player is used. Seed, wildcard, qualifier and home advantage are treated as neutral. The output shows the NN probability next to plain Elo.
 
 ## Open items
-- More detailed match prediction: predict the score (sets and games per set), not just the winner.
-- Predicting upcoming tournaments requires the draw, which is only available shortly before the start.
+- **Score prediction:** predict sets and games per set, not just the winner. Idea: a set model from serve/return point win rates (`spw`/`rpw`) and a Markov chain over games, sets and tiebreaks, giving e.g. "3:1 with 31%", expected number of games and tiebreak probability.
+- **Calibration check:** reliability diagram to verify that predicted probabilities match observed frequencies; Platt scaling if they do not.
+- **Betting odds as a benchmark:** compare against historical bookmaker odds, the hardest test of whether the model adds anything. Depends on finding a data source.
+- **Uncertainty in `predict.py`:** show the spread of the 5 ensemble members as an interval, e.g. "47% (42-52%)".
+- **Per-match explanation:** which features drove a given prediction (permutation or SHAP for a single match), building on `importance.py`.
+- **Women's tour:** the `20??_wta.csv` files are already in the data folder; most of the pipeline should carry over.
+- **Web interface:** two dropdowns and a bar chart instead of the command line.
+- **Live updates:** script that pulls new results and retrains after each match day.
+- **Upcoming tournaments:** predicting them requires the draw, which is only available shortly before the start. Idea: let `simulate.py` read a supplied draw (CSV or list) to give title odds before a Slam.
 - `match_num` does not reliably encode bracket positions (about 30% of Grand Slams deviate from the standard layout), so the draw is rebuilt from results. A future draw would need to be supplied explicitly.
