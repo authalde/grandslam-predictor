@@ -211,11 +211,12 @@ def info(r, side):
     return tuple(getattr(r, f"{c}_{side}") for c in ("Rank", "Pts", "Age", "Ht", "Left", "Seed", "Wc", "Qual", "Home"))
 
 
-def build(d: pd.DataFrame, snapshots: bool = False):
+def build(d: pd.DataFrame, snapshots: bool = False, state: "State | None" = None):
     """Features per match (Player_1's perspective, y=1 if Player_1 wins).
     Unplayed matches (walkovers) get features but do not update any state.
-    With snapshots=True, also returns the state at the start of each Grand Slam."""
-    st = State()
+    With snapshots=True, also returns the state at the start of each Grand Slam.
+    Pass a fresh `state` to get the final player state (after the last match) in place."""
+    st = state if state is not None else State()
     fields = slam_fields(d) if snapshots else {}
     starts = {i: k for k, (i, _) in fields.items()}
     snaps, rows = {}, []
